@@ -16,6 +16,6 @@ cov_encoding.celltype_encoding=llm
 python ./src/apps/run/rawdata_diffusion_sampling.py \
 $COMMON_SAMPLING \
 $REPLOGLE_SAMPLING_EXTRA \
-$COMMON_MODEL_12626 \
+$COMMON_MODEL_2000 \
 $COMMON_REPLOGLE_TRAIN \
 $NO_WANDB

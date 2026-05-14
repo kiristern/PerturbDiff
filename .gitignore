@@ -3,3 +3,4 @@ PerturbDiff_ckpt/
 PerturbDiff_data/
 .venv/
 outputs/
+runs/

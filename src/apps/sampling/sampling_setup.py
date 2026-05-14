@@ -114,4 +114,14 @@ def load_sampling_model(cfg, logger, datamodule):
         map_location="cuda:0" if torch.cuda.is_available() else "cpu",
         weights_only=False,
     )
+
+    # Check if input size has changed and replace embedder layers accordingly
+    ckpt_input_size = hparams.get("model_cfg", {}).get("hidden_num", [12626])[0]
+    runtime_input_size = cfg.model.hidden_num[0]
+
+    if ckpt_input_size != runtime_input_size:
+        logger.info(f"Input size mismatch: checkpoint {ckpt_input_size} vs runtime {runtime_input_size}")
+        logger.info(f"Replacing embedder layers to adapt to {runtime_input_size} genes")
+        model.model.replace_2kgene_layer(new_input_size=runtime_input_size)
+
     return model
