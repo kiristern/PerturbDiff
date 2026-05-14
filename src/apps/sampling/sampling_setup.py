@@ -84,10 +84,24 @@ def load_sampling_model(cfg, logger, datamodule):
     #needs_cov = "cov_encoding_cfg" in hparams
     #needs_model = "model_cfg" in hparams
     #needs_opt = "optimizer_cfg" in hparams
-    
+
     # using the training setting
     needs_cov = needs_model = needs_opt = True
     hparams["cov_encoding_cfg"]["celltype_encoding"] = cfg.cov_encoding.celltype_encoding
+    # Override checkpoint paths with runtime config paths only for PerturbDiff datasets
+    perturb_diff_datasets = {"Replogle", "PBMC", "Tahoe100m"}
+    if any(dataset in cfg.data.data_name for dataset in perturb_diff_datasets):
+        # Overwrite embedding path keys from runtime config
+        path_keys = [
+            "celltype_embedding_path",
+            "gene_embedding_path",
+            "pert_embedding_path",
+            "drug_embedding_path",
+            "replogle_gene_embedding_path",
+        ]
+        for key in path_keys:
+            if key in cfg.cov_encoding:
+                hparams["cov_encoding_cfg"][key] = cfg.cov_encoding[key]
 
     model = PlModel.load_from_checkpoint(
         cfg.model_checkpoint_path,

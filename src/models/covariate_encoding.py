@@ -23,6 +23,7 @@ class CovEncoder(nn.Module):
         """Special method `__init__`."""
         super().__init__()
         self.cov_cfg = cov_cfg
+
         hidden_dim = 0
         # Main perturbation branch (with optional Tahoe / Replogle sub-branches)
         hidden_dim += self._init_generic_perturbation_encoder(cov_cfg)
@@ -42,6 +43,7 @@ class CovEncoder(nn.Module):
         - onehot/non: default categorical perturbation pathway.
         - esm2: optional PBMC-style pretrained perturbation embeddings.
         """
+
         hidden_dim = 0
         if cov_cfg.pert_encoding == "onehot" or cov_cfg.pert_encoding == "non":
             # Base onehot perturbation embedding (+1 reserves index 0 for no-perturbation)
@@ -67,8 +69,8 @@ class CovEncoder(nn.Module):
                 emb = torch.tensor(list(emb.values())).float()
             emb = torch.cat([torch.zeros(1, emb.size(1)), emb], dim=0)
             emb = nn.Embedding.from_pretrained(emb, freeze=True)
-            # index 79 corresponds to the control perturbation in the PBMC dataset, 
-            # which is not included in the pretrained embeddings. We initialize 
+            # index 79 corresponds to the control perturbation in the PBMC dataset,
+            # which is not included in the pretrained embeddings. We initialize
             # its embedding as the mean of all other perturbation embeddings.
             emb.weight[79] += emb.weight.mean()
             self.pert_encoder = nn.Sequential(emb, nn.Linear(emb.weight.size(1), cov_cfg.hidden_dim))
@@ -153,6 +155,7 @@ class CovEncoder(nn.Module):
         - replogle_gene_encoding=genept replaces self.pert_encoder
           with a pretrained gene embedding encoder.
         """
+
         hidden_dim = 0
         if cov_cfg.replogle_gene_encoding == "onehot":
             pass
@@ -299,9 +302,9 @@ class CovEncoder(nn.Module):
         reprs.append(self.celltype_encoder(celltype_input))
 
         # 3) Batch representation (optional)
-        if hasattr(self, "batch_encoder"):            
+        if hasattr(self, "batch_encoder"):
             reprs.append(self.batch_encoder(batch_input))
-        
+
         # 4) Concatenate and linearly project to output space
         reprs = torch.cat(reprs, dim=-1)
         return self.transform(reprs)

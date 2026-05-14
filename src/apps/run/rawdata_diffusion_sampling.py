@@ -25,14 +25,14 @@ def main(cfg):
     """
     Load a pretrained diffusion model and generate samples.
     """
+    # print(cfg)
     omegaconf.OmegaConf.resolve(cfg)
 
-    
     # Set up logging
     logger = setup_loggings(cfg)
     logger.info("Starting diffusion model sampling")
     logger.info(f"Config: {omegaconf.OmegaConf.to_yaml(cfg)}")
-    
+
     # set seed before initializing models
     pl.seed_everything(cfg.optimization.seed)
 
@@ -41,8 +41,8 @@ def main(cfg):
     populate_covariate_cfg(cfg, datamodule)
 
     '''
-    Below is functionality to automatically detect and load the correct model parameters from the checkpoint 
-    without having to manually specify the model parameters etc. in the hydra config. 
+    Below is functionality to automatically detect and load the correct model parameters from the checkpoint
+    without having to manually specify the model parameters etc. in the hydra config.
     This will be enabled once we finalize what config variables we want to use.
     '''
     model = load_sampling_model(cfg, logger, datamodule)
@@ -58,10 +58,10 @@ def main(cfg):
     datamodule.setup_dataset()
 
     truths, samples, trajectories, decoded = generate_samples(
-        model, model.diffusion, cfg, device, logger, datamodule, 
+        model, model.diffusion, cfg, device, logger, datamodule,
         pca_for_decode=None,
     )
-    
+
     # Print sample statistics
     logger.info(f"Sample statistics:")
     logger.info(f"  Shape: {samples.shape}")

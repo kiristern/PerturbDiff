@@ -122,10 +122,10 @@ def build_val_dataloaders(dm):
 
 class PretrainingDataModule(pl.LightningDataModule):
 
-    #def __init__(self, 
-    #    seed: int, 
-    #    micro_batch_size: int, 
-    #    data_args, 
+    #def __init__(self,
+    #    seed: int,
+    #    micro_batch_size: int,
+    #    data_args,
     #    py_logger
     #):
     #    super().__init__()
@@ -136,7 +136,7 @@ class PretrainingDataModule(pl.LightningDataModule):
     #    self.py_logger = py_logger
     #
     #    self.all_split_names = ["holdout_celltype", "holdout_pert", "random_RNAseq", "random_Perturbseq"]
-    
+
     """Pretrainingdatamodule implementation used by the PerturbDiff pipeline."""
     def train_dataloader(self):
         """This will be run every epoch."""
@@ -145,7 +145,7 @@ class PretrainingDataModule(pl.LightningDataModule):
     def val_dataloader(self):
         """Prepare all split sets for pretraining validation here"""
         return build_val_dataloaders(self)
-    
+
     #@profile
     def setup_dataset(self, stage=None):
         """Execute `setup_dataset` and return values used by downstream logic."""
@@ -157,18 +157,18 @@ class PretrainingDataModule(pl.LightningDataModule):
 
 class PBMCPerturbationDataModule(PretrainingDataModule):
     """
-    Inherent from PretrainingDataModule for func: 
-        - setup() 
+    Inherent from PretrainingDataModule for func:
+        - setup()
         - setup_dataset()
         - train_dataloader()
         - val_dataloader()
-    
+
     """
 
-    def __init__(self, 
-        seed: int, 
-        micro_batch_size: int, 
-        data_args, 
+    def __init__(self,
+        seed: int,
+        micro_batch_size: int,
+        data_args,
         py_logger
     ):
         """Special method `__init__`."""
@@ -201,7 +201,6 @@ class PBMCPerturbationDataModule(PretrainingDataModule):
             "holdout_batches": cfg.holdout_batches,
             "holdout_pert": cfg.holdout_pert,
         }
-
         with open(cfg.selected_gene_file, "rb") as fin:
             selected_genes = pickle.load(fin)
         # it's a set, because it's merged from multiple datasets
@@ -211,7 +210,7 @@ class PBMCPerturbationDataModule(PretrainingDataModule):
         if cfg.dataset_name is None:
             file_list = glob(os.path.join(cfg.dataset_path, "*.h5ad"))
             file_list = sorted(file_list)[::-1]
-            
+
             if "cellxgene" in cfg.dataset_path.lower():
                 data_type = "RNA-seq"
                 assert len(file_list) == 23
@@ -224,29 +223,29 @@ class PBMCPerturbationDataModule(PretrainingDataModule):
             return dataset_name_list, file_list, [data_type] * len(file_list), [key_info] * len(file_list), [selected_genes] * len(file_list)
         else:
             return [cfg.dataset_name], [cfg.dataset_path], ["Perturb-seq"], [key_info], [selected_genes]
-    
-    def _proceed_data_split(self, 
+
+    def _proceed_data_split(self,
         cache, target_type, key_info, holdout_setname=None, random_setname=None):
         """Execute `_proceed_data_split` and return values used by downstream logic."""
         return self._proceed_data_split_pbmc(cache, target_type, key_info, holdout_setname, random_setname)
-    
-    def _proceed_data_split_pbmc(self, 
+
+    def _proceed_data_split_pbmc(self,
         cache, target_type, key_info, holdout_setname=None, random_setname=None
     ):
         """Execute `_proceed_data_split_pbmc` and return values used by downstream logic."""
         return split_pbmc(self, cache, target_type, key_info, holdout_setname, random_setname)
 
 
-    
+
 class Tahoe100mPerturbationDataModule(PBMCPerturbationDataModule):
 
     """Tahoe100Mperturbationdatamodule implementation used by the PerturbDiff pipeline."""
-    def _proceed_data_split(self, 
+    def _proceed_data_split(self,
         cache, target_type, key_info, holdout_setname=None, random_setname=None):
         """Execute `_proceed_data_split` and return values used by downstream logic."""
         return self._proceed_data_split_tahoe100m(cache, target_type, key_info, holdout_setname, random_setname)
 
-    def _proceed_data_split_tahoe100m(self, 
+    def _proceed_data_split_tahoe100m(self,
         cache, target_type, key_info, holdout_setname=None, random_setname=None
     ):
         """Execute `_proceed_data_split_tahoe100m` and return values used by downstream logic."""
@@ -256,7 +255,7 @@ class Tahoe100mPerturbationDataModule(PBMCPerturbationDataModule):
 class CellxGeneDataModule(Tahoe100mPerturbationDataModule):
 
     """Cellxgenedatamodule implementation used by the PerturbDiff pipeline."""
-    def _proceed_data_split_cellxgene(self, 
+    def _proceed_data_split_cellxgene(self,
         cache, target_type, key_info, holdout_setname=None, random_setname=None
     ):
         """Execute `_proceed_data_split_cellxgene` and return values used by downstream logic."""
@@ -265,7 +264,7 @@ class CellxGeneDataModule(Tahoe100mPerturbationDataModule):
 
 
 class PerturbationPretrainingDataModule(CellxGeneDataModule):
-        
+
 
     """Perturbationpretrainingdatamodule implementation used by the PerturbDiff pipeline."""
     def get_dataset_names_and_paths(self, cfg):
@@ -281,7 +280,7 @@ class PerturbationPretrainingDataModule(CellxGeneDataModule):
             data_type_list.extend(ret[2])
             key_info_list.extend(ret[3])
             selected_genes_list.extend(ret[4])
-        
+
         return dataset_name_list, file_list, data_type_list, key_info_list, selected_genes_list
 
     def setup_dataset(self, stage=None):
@@ -291,11 +290,11 @@ class PerturbationPretrainingDataModule(CellxGeneDataModule):
     def get_new_pert_dict(self):
         """Execute `get_new_pert_dict` and return values used by downstream logic."""
         return build_new_pert_dict(self)
-    
+
     def get_new_all_dict(self,):
         """Execute `get_new_all_dict` and return values used by downstream logic."""
         return build_new_all_dict(self)
-    
+
     def setup(self, stage=None):
         """Execute `setup` and return values used by downstream logic."""
         return perturbation_pretraining_setup(self, stage=stage)

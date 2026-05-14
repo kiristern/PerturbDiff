@@ -234,7 +234,7 @@ hf download katarinayuan/PerturbDiff_data \
   --local-dir ./data/PerturbDiff_data
 ```
 
-> Note: The full dataset directory is large; you can choose to decompress selected files only. 
+> Note: The full dataset directory is large; you can choose to decompress selected files only.
 > finetune_data/tahoe100m_full_selected_processed_new contains almost 3T data after decompression.
 > pbmc_new/Parse_10M_PBMC_cytokines_processed_Xselected.h5ad is around 750G after decompression.
 > cellxgene_merged_zst/ contains around 1T data after decompression.
@@ -301,7 +301,7 @@ hf download katarinayuan/PerturbDiff_release_ckpt \
    - `tmp_dir`
    - `diffusion.save_dir` (to save training outputs)
    - `wandb.logging_dir` (to save Wandb outputs; on clusters without WANDB, override logger to dummy in run command).
-  
+
   For example,
   ```
   ROOT_PATH="${ROOT_PATH}"
@@ -468,7 +468,7 @@ lightning.logger._target_=pytorch_lightning.loggers.logger.DummyLogger
     - [1.1) From Scratch on PBMC](#11-from-scratch-on-pbmc)
     - [1.2) From Scratch on Tahoe100M](#12-from-scratch-on-tahoe100m)
     - [1.3) From Scratch on Replogle](#13-from-scratch-on-replogle)
-    
+
 2. Sampling
     - [2.1) Sampling on PBMC (from checkpoint; PBMC as an example)](#21-sampling-on-pbmc-from-checkpoint-pbmc-as-an-example)
 
