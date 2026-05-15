@@ -169,7 +169,7 @@ def build_x_ctrl(ctrl_adata, genes, cfg):
     return x_ctrl
 
 
-def build_obs_data(cfg, all_pert, all_celltype, all_batch, ctrl_adata):
+def build_obs_data(cfg, all_pert, all_celltype, all_batch, ctrl_adata, is_generated=True):
     """
     Build obs data.
 
@@ -180,17 +180,22 @@ def build_obs_data(cfg, all_pert, all_celltype, all_batch, ctrl_adata):
     :param ctrl_adata: Input `ctrl_adata` value.
     :return: Requested object(s) for downstream use.
     """
+
+    ds_type = "Generated" if is_generated else "Real"
+
     if "replogle" in cfg.data.data_name.lower() and (not cfg.data.sample_pbmc_only) and (not cfg.data.sample_tahoe100m_only):
         obs_data = {
             "gene": np.concatenate([all_pert, np.array(ctrl_adata.obs.gene.values)]),
             "cell_line": np.concatenate([all_celltype, np.array(ctrl_adata.obs.cell_line.values)]),
             "gem_group": np.concatenate([all_batch, np.array(ctrl_adata.obs.gem_group.values)]),
+            "dataset_type": [ds_type] * len(all_pert) + ["Real"] * len(ctrl_adata),
         }
     elif "pbmc" in cfg.data.data_name.lower() and (not cfg.data.sample_replogle_only) and (not cfg.data.sample_tahoe100m_only):
         obs_data = {
             "cytokine": np.concatenate([all_pert, np.array(ctrl_adata.obs.cytokine.values)]),
             "cell_type": np.concatenate([all_celltype, np.array(ctrl_adata.obs.cell_type.values)]),
             "donor": np.concatenate([all_batch, np.array(ctrl_adata.obs.donor.values)]),
+            "dataset_type": [ds_type] * len(all_pert) + ["Real"] * len(ctrl_adata),
         }
     elif "tahoe100m" in cfg.data.data_name.lower() and (not cfg.data.sample_replogle_only) and (not cfg.data.sample_pbmc_only):
         with open(cfg.path.tahoe100m_cellname_to_cellline_pkl, "rb") as fin:
@@ -206,6 +211,7 @@ def build_obs_data(cfg, all_pert, all_celltype, all_batch, ctrl_adata):
             "drugname_drugconc": np.concatenate([all_pert, np.array(ctrl_adata.obs.drugname_drugconc.values)]),
             "cell_line": np.concatenate([all_celltype, np.array(obs_cell_line)]),
             "plate": np.concatenate([all_batch, np.array(obs_plate)]),
+            "dataset_type": [ds_type] * len(all_pert) + ["Real"] * len(ctrl_adata),
         }
     else:
         raise ValueError(

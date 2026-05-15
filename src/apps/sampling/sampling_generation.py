@@ -1,6 +1,8 @@
 """Sampling generation core split from rawdata_diffusion_sample.py (logic-preserving)."""
 
 import gc
+import logging
+import os
 import time
 
 import anndata
@@ -21,13 +23,16 @@ from src.apps.sampling.sampling_generation_helpers import (
     load_selected_genes,
     resolve_sampling_runner,
 )
+
+import scanpy as sc
+
 def generate_samples(
     model,
     diffusion,
-    cfg, 
-    device, 
-    logger, 
-    datamodule, 
+    cfg,
+    device,
+    logger,
+    datamodule,
     pca_for_decode=None,
     store_noised_truth=False,
 ):
@@ -61,7 +66,7 @@ def generate_samples(
     if num_sampled_batches is None:
         num_sampled_batches = len(dataloader)
     num_samples = len(dataloader.sampler)
-    
+
     use_ddim = cfg.sampling.use_ddim
     clip_denoised = cfg.sampling.clip_denoised
     progress = cfg.sampling.progress
@@ -75,12 +80,12 @@ def generate_samples(
 
     logger.info(f"Generating {num_samples} samples with batch size {batch_size}")
     logger.info(f"Using {'DDIM' if use_ddim else 'DDPM'} sampling")
-    
+
     all_truths = []
     all_samples = []
     all_trajectories = []
     all_covariates = []
-    
+
     # Generate samples in batches
 
     cell_set_number = cfg.data.use_cell_set if hasattr(cfg.data, 'use_cell_set') and cfg.data.use_cell_set is not None else 1
@@ -89,20 +94,20 @@ def generate_samples(
     normalize_counts = getattr(data_args, "normalize_counts", None) if data_args is not None else None
 
     assert store_noised_truth == False
-    
+
     _genes = load_selected_genes(cfg)
     assert len(_genes) == 2000
 
     with torch.no_grad():
         for batch_idx in range(num_sampled_batches):
             current_batch_size = min(batch_size, num_samples - batch_idx * batch_size)
-            
+
             logger.info(f"Generating batch {batch_idx + 1}/{num_sampled_batches} (size: {current_batch_size})")
-            
+
             sample_fn, sampling_kwargs = resolve_sampling_runner(cfg, diffusion, use_ddim)
 
             batch_data = next(dataloader_iter)
-            
+
             batch_data = move_data_to_device(batch_data, device)
 
             batch_data["batch_emb"] = model._encode_covariates(batch_data)
@@ -143,13 +148,13 @@ def generate_samples(
             pert_emb_cpu = pert_emb.detach().cpu()
             if sample is not None:
                 sample_cpu = sample.detach().cpu()
-            
+
             # Store samples
             np_mask = np.isin(batch_data["col_genes"][0], _genes)
             truth_np = pert_emb_cpu.numpy()[:, np_mask]
             if sample is not None:
                 sample_np = sample_cpu.numpy()[:, np_mask]
-            
+
             if sample is not None:
 
                 r2_metric = r2_score(truth_np.mean(0), sample_np.mean(0))
@@ -160,7 +165,7 @@ def generate_samples(
 
                 batch_time = time.time() - start_time
                 logger.info(f"Batch {batch_idx + 1} completed in {batch_time:.2f}s, r2_metric for this batch: {r2_metric}, mmd_metric for this batch: {mmd_metric}")
-            
+
             all_truths.append(truth_np)
             if sample is not None:
                 all_samples.append(sample_np)
@@ -181,7 +186,7 @@ def generate_samples(
     all_pert = np.concatenate([x[0] for x in all_covariates], axis=0)
     all_celltype = np.concatenate([x[1] for x in all_covariates], axis=0)
     all_batch = np.concatenate([x[2] for x in all_covariates], axis=0)
-        
+
     ctrl_adata, var_index = load_ctrl_adata(cfg)
 
     # Getting X_ctrl.
@@ -193,8 +198,9 @@ def generate_samples(
         all_samples *= normalize_counts
         all_truths *= normalize_counts
 
-    obs = build_obs_data(cfg, all_pert, all_celltype, all_batch, ctrl_adata)
-    
+    pred_obs = build_obs_data(cfg, all_pert, all_celltype, all_batch, ctrl_adata, is_generated=True)
+    obs = build_obs_data(cfg, all_pert, all_celltype, all_batch, ctrl_adata, is_generated=False)
+
     if len(np_mask) > 2000: # i.e., when cfg.data.data_name = "Tahoe100mPBMCPretrain"
         logger.info("Restricting to downstream data selected genes only...")
         assert (ctrl_adata.var.index[ctrl_adata.var.highly_variable] == _genes).all()
@@ -202,7 +208,7 @@ def generate_samples(
         # unmerged data setting, no need of using sel_mask
         sel_mask = np.isin(batch_data["col_genes"][0], _genes)
         if all_samples.shape[-1] != len(_genes):
-        
+
             assert sel_mask.sum() == 2000
             all_samples = all_samples[:, sel_mask]
             all_truths = all_truths[:, sel_mask]
@@ -216,7 +222,7 @@ def generate_samples(
 
         var_index = _genes
 
-    pred_adata = anndata.AnnData(X=np.concatenate([all_samples, X_ctrl]), obs=obs)
+    pred_adata = anndata.AnnData(X=np.concatenate([all_samples, X_ctrl]), obs=pred_obs)
     true_adata = anndata.AnnData(X=np.concatenate([all_truths, X_ctrl]), obs=obs)
     if var_index is not None:
         pred_adata.var.index = var_index
@@ -225,8 +231,44 @@ def generate_samples(
     # Use a shared timestamp so that auxiliary files align with the main outputs.
     run_timestamp = time.strftime("%Y%m%d_%H%M%S")
 
-    save_adata(pred_adata, true_adata, cfg, logger, timestamp=run_timestamp)
+    outdir = save_adata(pred_adata, true_adata, cfg, logger, timestamp=run_timestamp)
+
+    fig_path = os.path.join(outdir, f"plots")
+    os.makedirs(fig_path, exist_ok=True)
+
+    combined_adata = concat_plot_real_fake(true_adata, pred_adata[pred_adata.obs.dataset_type == "Generated"].copy(), cfg, save_path=fig_path)
+    combined_adata.write_h5ad(os.path.join(outdir, "out_merged_real_fake.h5ad"))
 
     gc.collect()
 
     return all_truths, all_samples, all_trajectories, None
+
+def concat_plot_real_fake(real_adata, fake_adata, cfg, save_path=None):
+    """
+    Concatenate and merge real and fake adata.
+
+    :param real_adata: Input `real_adata` value.
+    :param fake_adata: Input `fake_adata` value.
+    :return: Computed output(s) for this function.
+    """
+    if save_path is not None:
+        # Set the plotting directory
+        sc.settings.figdir = str(save_path)
+
+        # Source - https://stackoverflow.com/a/58393562
+        # disable font manager logging warning to avoid clutter
+        logging.getLogger('matplotlib.font_manager').disabled = True
+
+    combined_adata = anndata.concat([real_adata, fake_adata], axis=0)
+
+    pl_cols = [cfg.data.pert_col, cfg.data.cell_line_key, cfg.data.perturbseq_batch_col]
+
+    sc.pp.pca(combined_adata, n_comps=30)
+    sc.pp.neighbors(combined_adata, n_neighbors=15, n_pcs=30)
+    sc.tl.tsne(combined_adata, n_pcs=30)
+    sc.tl.umap(combined_adata)
+
+    sc.pl.pca(combined_adata, color=['dataset_type', *pl_cols], save="_real_fake.png", show=False)
+    sc.pl.tsne(combined_adata, color=['dataset_type', *pl_cols], save="_real_fake.png", show=False)
+    sc.pl.umap(combined_adata, color=['dataset_type', *pl_cols], save="_real_fake.png", show=False)
+    return combined_adata

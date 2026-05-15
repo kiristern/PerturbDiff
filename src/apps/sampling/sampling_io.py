@@ -20,21 +20,22 @@ def save_adata(pred_adata, true_adata, cfg, logger, timestamp: Optional[str] = N
     :param timestamp: Input `timestamp` value.
     :return: Computed output(s) for this function.
     """
-    if cfg.sampling.output_dir is None:
-        output_dir = Path(cfg.save_dir_path) / "samples"
-    else:
-        output_dir = Path(cfg.sampling.output_dir)
-    
-    output_dir.mkdir(parents=True, exist_ok=True)
-    
     # Generate output filename
     if timestamp is None:
         timestamp = time.strftime("%Y%m%d_%H%M%S")
     output_format = cfg.sampling.output_format.lower()
 
-    output_path = output_dir / f"diffusion_predict_{timestamp}.h5ad"
+    if cfg.sampling.output_dir is None:
+        output_dir = Path(cfg.save_dir_path) / f"samples_{timestamp}"
+    else:
+        output_dir = Path(cfg.sampling.output_dir) / f"{timestamp}"
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    output_path = output_dir / "diffusion_predict.h5ad"
     pred_adata.write_h5ad(output_path)
     logger.info(f"Samples saved to: {output_path}")
-    output_path = output_dir / f"diffusion_true_{timestamp}.h5ad"
+    output_path = output_dir / "diffusion_true.h5ad"
     true_adata.write_h5ad(output_path)
     logger.info(f"Truths saved to: {output_path}")
+    return output_dir

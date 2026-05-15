@@ -62,6 +62,8 @@ def main(cfg):
         pca_for_decode=None,
     )
 
+    import ipdb; ipdb.set_trace()
+
     # Print sample statistics
     logger.info(f"Sample statistics:")
     logger.info(f"  Shape: {samples.shape}")
